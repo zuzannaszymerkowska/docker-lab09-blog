@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Blog Docker</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .post { border: 1px solid #ddd; padding: 15px; margin: 10px 0; border-radius: 5px; }
+        form { background: #f5f5f5; padding: 20px; border-radius: 5px; margin-bottom: 20px; }
+        input, textarea { width: 100%; padding: 8px; margin: 5px 0; box-sizing: border-box; }
+        button { background: #007bff; color: white; padding: 10px 20px; border: none; cursor: pointer; border-radius: 3px; margin-right: 8px; }
+        button.secondary { background: #6c757d; }
+        .source { color: #888; font-size: 0.8em; }
+        .search-row { display: flex; gap: 8px; align-items: center; margin-bottom: 15px; }
+        .search-row input { margin: 0; flex: 1; }
+    </style>
+</head>
+<body>
+    <h1>🐳 Blog Docker</h1>
+    <form id="postForm">
+        <h3>Nowy post</h3>
+        <input type="text" id="title" placeholder="Tytuł" required>
+        <textarea id="content" placeholder="Treść" rows="4" required></textarea>
+        <button type="submit">Dodaj post</button>
+    </form>
+
+    <div class="search-row">
+        <input type="text" id="searchInput" placeholder="Szukaj postów po tytule lub treści...">
+        <button type="button" onclick="searchPosts()">Szukaj</button>
+        <button type="button" class="secondary" onclick="clearSearch()">Wyczyść</button>
+    </div>
+
+    <div id="posts"></div>
+    <script>
+        function renderPosts(data) {
+            const extra = data.query ? ` (fraza: "${data.query}")` : "";
+            const itemsHtml = data.posts.length
+                ? data.posts.map(p => `<div class="post"><h3>${p.title}</h3><p>${p.content}</p><small>${p.created_at}</small></div>`).join("")
+                : "<p>Brak pasujących postów.</p>";
+            document.getElementById("posts").innerHTML =
+                `<p class="source">Źródło: ${data.source}${extra}</p>` + itemsHtml;
+        }
+
+        async function loadPosts() {
+            const res = await fetch("/api/posts");
+            const data = await res.json();
+            renderPosts(data);
+        }
+
+        async function searchPosts() {
+            const q = document.getElementById("searchInput").value.trim();
+            if (!q) {
+                loadPosts();
+                return;
+            }
+            const res = await fetch(`/api/posts/search?q=${encodeURIComponent(q)}`);
+            const data = await res.json();
+            renderPosts(data);
+        }
+
+        function clearSearch() {
+            document.getElementById("searchInput").value = "";
+            loadPosts();
+        }
+
+        document.getElementById("searchInput").addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                searchPosts();
+            }
+        });
+
+        document.getElementById("postForm").onsubmit = async (e) => {
+            e.preventDefault();
+            await fetch("/api/posts", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({title: document.getElementById("title").value, content: document.getElementById("content").value})
+            });
+            document.getElementById("title").value = "";
+            document.getElementById("content").value = "";
+            loadPosts();
+        };
+        loadPosts();
+    </script>
+</body>
+</html>
